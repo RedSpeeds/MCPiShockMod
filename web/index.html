@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PiShock Authentication</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .logo {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+
+        .description {
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .login-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .credentials {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 1px solid #e9ecef;
+            text-align: left;
+        }
+
+        .credentials h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .credential-item {
+            margin-bottom: 8px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        .credential-label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .credential-value {
+            color: #6c757d;
+            word-break: break-all;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">⚡</div>
+        <h1>PiShock Authentication</h1>
+        <p class="description">
+            Click the button below to authenticate with PiShock and forward your credentials to the local application.
+        </p>
+        
+        <button id="loginBtn" class="login-btn" onclick="login()">
+            Login with PiShock
+        </button>
+        
+        <div id="status" class="status hidden"></div>
+        
+        <div id="credentials" class="credentials hidden">
+            <h3>Authentication Successful!</h3>
+            <div class="credential-item">
+                <span class="credential-label">User ID:</span>
+                <span id="userId" class="credential-value"></span>
+            </div>
+            <div class="credential-item">
+                <span class="credential-label">Token:</span>
+                <span id="token" class="credential-value"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let loginWindow;
+        let userId = null;
+        let token = null;
+
+        // Opens the login window prompting the user to login
+        function login() {
+            const loginBtn = document.getElementById('loginBtn');
+            const status = document.getElementById('status');
+            
+            loginBtn.disabled = true;
+            loginBtn.textContent = 'Opening Login...';
+            
+            showStatus('Opening PiShock login window...', 'info');
+            
+            loginWindow = window.open(
+                'https://login.pishock.com?proto=web','_blank',
+                'toolbar=yes,scrollbars=yes,resizable=yes,top=500,left=500,width=500,height=800'
+            );
+            
+            // Check if window was blocked
+            if (!loginWindow || loginWindow.closed || typeof loginWindow.closed == 'undefined') {
+                showStatus('Login window was blocked. Please allow popups and try again.', 'error');
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Login with PiShock';
+            }
+        }
+
+        // Once the user logs in this function will be passed the userID and token
+        function receiveMessage(event) {
+            if (event.origin !== 'https://login.pishock.com') {
+                return;
+            }
+            console.log(event);
+            const loginData = event.data;
+            userId = loginData.id;
+            token = loginData.token;
+            
+            if (loginWindow) {
+                loginWindow.close();
+            }
+            
+            showStatus('Authentication successful! Forwarding credentials...', 'success');
+            
+            // Display credentials
+            document.getElementById('userId').textContent = userId;
+            document.getElementById('token').textContent = token;
+            document.getElementById('credentials').classList.remove('hidden');
+            
+            // Forward credentials to localhost:7638
+            forwardCredentials(userId, token);
+            
+            // Reset button
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Login with PiShock';
+        }
+
+        // Forward credentials to localhost:7638
+        async function forwardCredentials(userId, token) {
+            try {
+                const response = await fetch('http://localhost:7638/auth', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        userId: userId,
+                        token: token,
+                        timestamp: new Date().toISOString()
+                    })
+                });
+                
+                if (response.ok) {
+                    showStatus('Credentials successfully forwarded to localhost:7638!', 'success');
+                } else {
+                    showStatus('Failed to forward credentials. Server returned: ' + response.status, 'error');
+                }
+            } catch (error) {
+                showStatus('Failed to forward credentials. Make sure the local server is running on localhost:7638. Error: ' + error.message, 'error');
+            }
+        }
+
+        // Show status message
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.classList.remove('hidden');
+        }
+
+        // Listen for messages from the login window
+        window.addEventListener('message', receiveMessage, false);
+
+        // Handle window close
+        window.addEventListener('beforeunload', function() {
+            if (loginWindow && !loginWindow.closed) {
+                loginWindow.close();
+            }
+        });
+    </script>
+</body>
+</html>
